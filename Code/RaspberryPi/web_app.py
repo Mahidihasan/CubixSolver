@@ -13,11 +13,18 @@ from pathlib import Path
 from urllib.parse import urlparse
 
 from mega_serial import MegaClient, MegaError, move_to_motor_command
+from mosaic_solver import MosaicSolver
 
 ROOT = Path(__file__).resolve().parent
 FACE_ORDER = "UDFBRL"
 FACE_COLORS = {"U": "R", "D": "O", "F": "W", "B": "Y", "R": "G", "L": "B"}
 SCAN_LIMIT = 8 * 1024 * 1024
+
+
+class RetakeRequired(ValueError):
+    def __init__(self, face, reason):
+        super().__init__(reason)
+        self.face = face
 
 
 def scan_image(face, image_bytes):
@@ -46,14 +53,24 @@ def scan_image(face, image_bytes):
     refs = {"R": (196, 30, 58), "O": (255, 88, 0), "W": (245, 245, 242),
             "Y": (255, 213, 0), "G": (0, 155, 72), "B": (0, 81, 186)}
     stickers = []
+    refs_normalized = {code: tuple(channel * 255 / max(rgb) for channel in rgb) for code, rgb in refs.items()}
     for row in range(3):
         for col in range(3):
             x, y = round(width * (col + .5) / 3), round(height * (row + .5) / 3)
-            rgb = image.getpixel((min(x, width - 1), min(y, height - 1)))
+            # Average a small patch so JPEG noise and tiny highlights do not decide a sticker.
+            patch = image.crop((max(0, x - 2), max(0, y - 2), min(width, x + 3), min(height, y + 3)))
+            pixels = list(patch.getdata())
+            rgb = tuple(sum(pixel[channel] for pixel in pixels) / len(pixels) for channel in range(3))
+            if max(rgb) < 48:
+                raise RetakeRequired(face, f"The {face} face is too dark to read reliably. Add light and retake this face.")
             # Normalize brightness to reduce exposure variation while preserving hue.
             peak = max(rgb) or 1
             normalized = tuple(channel * 255 / peak for channel in rgb)
-            color = min(refs, key=lambda code: sum((normalized[i] - refs[code][i] * 255 / max(refs[code])) ** 2 for i in range(3)))
+            distances = sorted((sum((normalized[i] - refs_normalized[code][i]) ** 2 for i in range(3)), code) for code in refs)
+            # Reject uncertain sticker reads instead of silently returning a guessed cube face.
+            if distances[0][0] > 10500 or distances[1][0] - distances[0][0] < 180:
+                raise RetakeRequired(face, f"The {face} face is unclear near row {row + 1}, column {col + 1}. Improve the lighting and keep the stickers in focus, then retake this face.")
+            color = distances[0][1]
             stickers.append(color)
     stickers[4] = FACE_COLORS[face]
     return stickers
@@ -62,11 +79,14 @@ def scan_image(face, image_bytes):
 class App:
     def __init__(self, solver, port, calibration):
         self.solver = str(Path(solver).resolve())
+        self.mosaic_solver = MosaicSolver(self.solver)
         self.serial_port = port
         self.calibration = calibration
         self.lock = threading.RLock()
         self.serial_lock = threading.RLock()
         self.client = None
+        self.resume_event = threading.Event()
+        self.resume_event.set()
         self.state = {"phase": "idle", "completed": 0, "total": 0, "error": None, "moves": []}
 
     def solve(self, cube):
@@ -79,6 +99,10 @@ class App:
         result = subprocess.run([self.solver, cube], check=True, capture_output=True, text=True, timeout=30)
         return result.stdout.strip().split()
 
+    def solve_mosaic(self, target):
+        """Return moves from the standard solved cube to the requested Mosaic."""
+        return self.mosaic_solver.solve(target)
+
     def serial(self):
         with self.serial_lock:
             if self.client is None:
@@ -87,7 +111,7 @@ class App:
 
     def status(self):
         with self.lock:
-            if self.state["phase"] in ("running", "stopping"):
+            if self.state["phase"] in ("running", "paused", "stopping"):
                 return {"phase": self.state["phase"], "completed": self.state["completed"],
                         "total": self.state["total"], "error": self.state["error"],
                         "moves": self.state["moves"], "mega": "BUSY",
@@ -134,17 +158,54 @@ class App:
         with self.lock:
             self.state = {"phase": "running", "completed": 0, "total": len(commands),
                           "error": None, "moves": moves}
+            self.resume_event.set()
+        threading.Thread(target=self.run, args=(commands,), daemon=True).start()
+        return {"moves": moves, "total": len(commands)}
+
+    def start_mosaic(self, body):
+        """Run the separate solved-cube-to-Mosaic move sequence on the Mega."""
+        target = body.get("cube")
+        if body.get("confirmed_faces") != list(FACE_ORDER):
+            raise ValueError("confirm all six Mosaic faces before solving")
+        if body.get("placement") is not True:
+            raise ValueError("complete every cube placement and area-clearance check")
+        if body.get("confirm_execution") is not True:
+            raise ValueError("explicit execution confirmation is required")
+        with self.lock:
+            if self.state["phase"] in ("running", "stopping"):
+                raise ValueError("a solution is already running")
+            if self.state["phase"] in ("error", "stopped"):
+                raise ValueError("movement state is uncertain; inspect the cube and restart the UI before another run")
+        moves = self.solve_mosaic(target)
+        if set(self.calibration) != set(FACE_ORDER):
+            raise ValueError("set calibrated quarter-turn pulse counts for all six faces before execution")
+        commands = [move_to_motor_command(move, self.calibration) for move in moves]
+        with self.serial_lock:
+            mega = self.serial().status()
+        if mega != "READY":
+            raise ValueError("Mega is " + mega + "; motor execution is disabled")
+        with self.lock:
+            self.state = {"phase": "running", "completed": 0, "total": len(commands),
+                          "error": None, "moves": moves}
+            self.resume_event.set()
         threading.Thread(target=self.run, args=(commands,), daemon=True).start()
         return {"moves": moves, "total": len(commands)}
 
     def run(self, commands):
         try:
             for index, (face, steps) in enumerate(commands):
+                self.resume_event.wait()
+                with self.lock:
+                    if self.state["phase"] == "stopping":
+                        break
                 self.serial().move(face, steps)
                 with self.lock:
                     self.state["completed"] = index + 1
             with self.lock:
-                self.state["phase"] = "complete"
+                if self.state["phase"] == "stopping":
+                    self.state["phase"] = "stopped"
+                elif self.state["phase"] != "stopped":
+                    self.state["phase"] = "complete"
         except Exception as exc:
             with self.lock:
                 self.state["phase"] = "stopped" if self.client and self.client._stop_requested.is_set() else "error"
@@ -152,10 +213,27 @@ class App:
 
     def stop(self):
         with self.lock:
-            if self.state["phase"] != "running":
+            if self.state["phase"] not in ("running", "paused"):
                 raise ValueError("there is no active movement to stop")
             self.state["phase"] = "stopping"
+            self.resume_event.set()
         self.serial().stop()
+
+    def pause(self, paused):
+        if not isinstance(paused, bool):
+            raise ValueError("paused must be a boolean")
+        with self.lock:
+            if paused:
+                if self.state["phase"] != "running":
+                    raise ValueError("there is no running solution to pause")
+                self.state["phase"] = "paused"
+                self.resume_event.clear()
+            else:
+                if self.state["phase"] != "paused":
+                    raise ValueError("the solution is not paused")
+                self.state["phase"] = "running"
+                self.resume_event.set()
+            return self.state["phase"]
 
 
 class Handler(SimpleHTTPRequestHandler):
@@ -215,7 +293,7 @@ class Handler(SimpleHTTPRequestHandler):
         return face, fields["image"]
 
     def authorized_control(self, path):
-        if path in ("/api/start", "/api/stop") and self.api_key:
+        if path in ("/api/start", "/api/mosaic/start", "/api/pause", "/api/stop") and self.api_key:
             supplied = self.headers.get("X-Cubix-Key", "")
             if not hmac.compare_digest(supplied, self.api_key):
                 self.send_json(401, {"error": "missing or invalid X-Cubix-Key"})
@@ -252,14 +330,26 @@ class Handler(SimpleHTTPRequestHandler):
                 return
             if path == "/api/cube/scan":
                 face, image = self.scan_body()
-                self.send_json(200, {"face": face, "stickers": scan_image(face, image)})
+                try:
+                    stickers = scan_image(face, image)
+                except RetakeRequired as exc:
+                    self.send_json(422, {"error": str(exc), "retake": True, "face": exc.face})
+                    return
+                self.send_json(200, {"face": face, "stickers": stickers})
                 return
             body = self.body()
-            if path == "/api/validate":
+            if path == "/api/pause":
+                self.send_json(200, {"phase": self.app.pause(body.get("paused"))})
+            elif path == "/api/validate":
                 moves = self.app.solve(body.get("cube"))
+                self.send_json(200, {"moves": moves, "count": len(moves)})
+            elif path == "/api/mosaic/validate":
+                moves = self.app.solve_mosaic(body.get("cube"))
                 self.send_json(200, {"moves": moves, "count": len(moves)})
             elif path == "/api/start":
                 self.send_json(202, self.app.start(body))
+            elif path == "/api/mosaic/start":
+                self.send_json(202, self.app.start_mosaic(body))
             elif path == "/api/stop":
                 self.app.stop()
                 self.send_json(200, {"stopping": True})
@@ -281,7 +371,7 @@ def main():
     parser.add_argument("--bind", default="127.0.0.1", help="default is local-only; use a trusted network deliberately")
     parser.add_argument("--quarter-turn-steps", help="optional calibrated counts: U=...,D=...,F=...,B=...,R=...,L=...")
     parser.add_argument("--cors-origin", action="append", default=[], help="allow this exact browser origin; may be repeated")
-    parser.add_argument("--api-key", default=os.environ.get("CUBIX_API_KEY", ""), help="optional X-Cubix-Key required for /api/start and /api/stop (or set CUBIX_API_KEY)")
+    parser.add_argument("--api-key", default=os.environ.get("CUBIX_API_KEY", ""), help="optional X-Cubix-Key required for robot start, pause, and stop routes (or set CUBIX_API_KEY)")
     args = parser.parse_args()
     calibration = {}
     try:

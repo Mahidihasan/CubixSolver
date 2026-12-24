@@ -7,6 +7,7 @@ The browser uses `api.js` as its HTTP boundary. It never opens a serial port or 
 | GET | `/api/status` | Returns the app execution phase and Mega state (`READY`, `INHIBITED`, `BUSY`, or `DISCONNECTED`) plus progress and calibration readiness. |
 | POST | `/api/validate` | JSON `{ "cube": "<54 facelets>" }`; returns `{ "moves": ["U", "2F"], "count": 2 }`. The original solver is also the mathematical validator. |
 | POST | `/api/start` | JSON `{ "cube": "...", "confirmed_faces": ["U","D","F","B","R","L"], "placement": true, "confirm_execution": true }`; returns a move list and total after safety checks. |
+| POST | `/api/pause` | JSON `{ "paused": true }` to pause between completed moves or `{ "paused": false }` to resume; returns the current phase. |
 | POST | `/api/stop` | JSON `{}`; requests a software stop and waits for firmware confirmation through the existing serial client. |
 | POST | `/api/cube/scan` | `multipart/form-data` fields `image` (JPEG, max 8 MiB) and `face` (U,D,F,B,R,L); returns `{ "face": "F", "stickers": ["W", "R", "G", "W", "W", "B", "O", "Y", "G"] }`. |
 
@@ -38,7 +39,7 @@ python3 web_app.py --port /dev/ttyACM0 --bind 127.0.0.1 \
   --cors-origin https://your-static-site.example
 ```
 
-The key is required only on `/api/start` and `/api/stop`, through `X-Cubix-Key`. Set it before `api.js` loads with `window.CUBIX_API_KEY = '...'` in a deployment-specific script, or add `<meta name="cubix-api-key" content="...">` to the static page. `api.js` sends it only for start/stop. Keep the key out of public static source; a same-origin tunnel/proxy should inject it where possible. CORS is disabled unless an origin is listed. The page's same-origin relative route flow remains the default.
+The key is required only on `/api/start` and `/api/stop`, through `X-Cubix-Key`. Do not embed the shared secret in public static files. Use a trusted gateway to authenticate callers and inject the header, or use an authenticated tunnel. CORS is disabled unless an origin is listed and is not authentication. Vercel's same-origin rewrite normally does not need browser CORS.
 
 The endpoint does not claim mathematical cube validity. After all six face results are reviewed and corrected, the existing `/api/validate` solver route remains the final mathematical check. Uploads are limited to 8 MiB and are not saved.
 

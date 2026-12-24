@@ -1,0 +1,1480 @@
+:root {
+            color-scheme: light;
+            --ink: #17191c;
+            --muted: #858990;
+            --line: #e9eaec;
+            --soft: #f6f7f8;
+            --accent: #202226;
+            --green: #15966a;
+            --red: #ce4242;
+            --cube: clamp(210px, 65vw, 300px);
+            --cube-depth: clamp(105px, 32.5vw, 150px)
+        }
+
+        * {
+            box-sizing: border-box
+        }
+
+        body {
+            margin: 0;
+            background: #fff;
+            color: var(--ink);
+            font: 15px/1.35 system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif
+        }
+
+        button,
+        select,
+        input {
+            font: inherit;
+            color: inherit
+        }
+
+        button {
+            cursor: pointer
+        }
+
+        button:disabled {
+            opacity: .4;
+            cursor: not-allowed
+        }
+
+        .hidden {
+            display: none !important
+        }
+
+        .muted {
+            color: var(--muted)
+        }
+
+        .fine {
+            font-size: 12px
+        }
+
+
+        main {
+            width: min(100%, 620px);
+            margin: auto;
+            padding: env(safe-area-inset-top) 18px calc(22px + env(safe-area-inset-bottom))
+        }
+
+        .topbar {
+            height: 60px;
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            border-bottom: 0px solid var(--line)
+        }
+
+.topbar-leading { display: flex; align-items: center; gap: 10px }
+.topbar-actions { display: flex; align-items: center; gap: 10px }
+.view-mode-toggle { width: 38px; height: 38px; flex: none; display: grid; place-items: center; margin-left: 8px; padding: 8px; border: 0; border-radius: 12px; color: #d8dbe1; background: transparent; cursor: pointer; transition: color .16s ease }
+.view-mode-toggle svg { width: 20px; height: 20px; fill: none; stroke: currentColor; stroke-width: 1.7; stroke-linecap: round; stroke-linejoin: round }
+.view-mode-toggle:hover { color: #fff; background: transparent }
+.view-mode-toggle:focus-visible { outline: 2px solid #78b8ff; outline-offset: 2px }
+.status-trigger { cursor: pointer; border-radius: 10px; padding: 4px 7px; margin-left: auto; margin-right: 0; transition: background .16s ease }
+.status-trigger:hover,.status-trigger:focus-visible { background: var(--soft); outline: none }
+.status-trigger:focus-visible { box-shadow: 0 0 0 2px #d6d9de }
+.status-overlay { position: fixed; inset: 0; z-index: 40; display: grid; place-items: center; padding: 18px; background: #090a0dcc; opacity: 0; visibility: hidden; transition: opacity .2s ease, visibility .2s ease }
+.status-overlay.open { opacity: 1; visibility: visible }
+.status-dialog { width: min(100%, 360px); max-height: min(82vh, 560px); overflow-y: auto; border: 1px solid #34373e; border-radius: 16px; padding: 17px; color: #f4f5f6; background: #17191c; box-shadow: 0 22px 70px #0007; transform: translateY(8px) scale(.985); transition: transform .2s ease }
+.status-overlay.open .status-dialog { transform: translateY(0) scale(1) }
+.status-dialog-header { display: flex; align-items: center; justify-content: space-between; margin-bottom: 13px }
+.status-dialog-header h2 { margin: 0; font-size: 15px; letter-spacing: -.015em }
+.status-close { width: 30px; height: 30px; border: 0; border-radius: 8px; color: #aeb2bb; background: transparent; font-size: 21px; line-height: 1 }
+.status-close:hover { background: #292c32; color: #fff }
+.status-detail-list { display: grid; gap: 7px }
+.status-detail { min-height: 39px; display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 8px 10px; border: 1px solid #303238; border-radius: 9px; background: #202328; font-size: 11px }
+.status-detail > span { display: inline-flex; align-items: center; gap: 8px; color: #b5b8c0 }
+.status-detail .dot,.status-legend .dot { display: inline-block; width: 8px; height: 8px; flex: none }
+.status-detail strong { font-weight: 600 }
+.status-progress-heading { display: flex; justify-content: space-between; gap: 10px; margin: 15px 1px 7px; font-size: 11px }
+.status-progress-heading span { color: #a0a4ad; font-variant-numeric: tabular-nums }
+.status-progress-track { height: 5px; overflow: hidden; border-radius: 99px; background: #303238 }
+.status-progress-track > div { width: 0; height: 100%; border-radius: inherit; background: var(--green); transition: width .25s ease }
+
+        .brand {
+            display: flex;
+            align-items: center;
+            gap: 9px;
+            font-weight: 650
+        }
+
+        .brandmark {
+            display: block;
+            width: 26px;
+            height: 26px;
+            flex: none
+        }
+
+        .brandmark:after {
+            content: none;
+            border-radius: 2px;
+        }
+
+        .status {
+            font-size: 11px;
+            font-weight: 600;
+            color: var(--ink);
+            display: flex;
+            gap: 5px;
+            align-items: center
+        }
+
+        .dot {
+            width: 7px;
+            height: 7px;
+            border-radius: 50%;
+            background: #e3b94d
+        }
+
+        .status-group { display: flex; align-items: center; gap: 12px }
+
+        .dot.ready {
+            background: var(--green)
+        }
+
+        .dot.bad {
+            background: var(--red)
+        }
+
+        .dot.weak { background: #e3b94d }
+        .dot.error { background: #3978df }
+        .status-group { gap: 9px !important }
+        .status-group .status-group { gap: 9px !important }
+        .status .dot { width: 8px; height: 8px; flex: none }
+
+        .screen {
+            padding: 12px 0
+        }
+
+        .mode {
+            display: flex;
+            background: var(--soft);
+            padding: 4px;
+            border-radius: 12px;
+            gap: 3px
+        }
+
+        .mode button {
+            flex: 1;
+            border: 0;
+            background: transparent;
+            border-radius: 9px;
+            padding: 10px;
+            color: var(--muted);
+            font-size: 13px
+        }
+
+        .mode button.active {
+            background: white;
+            color: var(--ink);
+            box-shadow: 0 1px 4px #0001
+        }
+
+        .icon {
+            width: 17px;
+            height: 17px;
+            vertical-align: middle;
+            fill: none;
+            stroke: currentColor;
+            stroke-width: 1.8;
+            stroke-linecap: round;
+            stroke-linejoin: round
+        }
+
+        .mode .icon {
+            margin-right: 6px
+        }
+
+        .face-caption {
+            text-align: center;
+            margin: 14px 5px 2px;
+            font-size: 13px;
+            font-weight: 600
+        }
+
+        .hint {
+            text-align: center;
+            margin: 0;
+            color: var(--muted);
+            font-size: 11px
+        }
+
+        .cube-stage {
+            height: min(90vw, 420px);
+            min-height: 320px;
+            display: grid;
+            place-items: center;
+            perspective: 900px;
+            touch-action: none;
+            overflow: hidden;
+            user-select: none
+        }
+
+
+        .cube {
+            width: var(--cube);
+            height: var(--cube);
+            position: relative;
+            transform-style: preserve-3d;
+            transform: rotateX(-24deg) rotateY(-35deg);
+            transition: transform .08s linear
+        }
+
+        .cube-face {
+            position: absolute;
+            inset: 0;
+            display: grid;
+            grid-template: repeat(3, 1fr)/repeat(3, 1fr);
+            gap: 4px;
+            padding: 5px;
+            background: #fff;
+            border: 1px solid #17191c;
+            backface-visibility: visible
+        }
+
+        .cube-face[data-face="F"] {
+            transform: translateZ(var(--cube-depth))
+        }
+
+        .cube-face[data-face="B"] {
+            transform: rotateY(180deg) translateZ(var(--cube-depth))
+        }
+
+        .cube-face[data-face="R"] {
+            transform: rotateY(90deg) translateZ(var(--cube-depth))
+        }
+
+        .cube-face[data-face="L"] {
+            transform: rotateY(-90deg) translateZ(var(--cube-depth))
+        }
+
+        .cube-face[data-face="U"] {
+            transform: rotateX(90deg) translateZ(var(--cube-depth))
+        }
+
+        .cube-face[data-face="D"] {
+            transform: rotateX(-90deg) translateZ(var(--cube-depth))
+        }
+
+        .cube-sticker {
+            min-width: 0;
+            border: 1px solid #0002;
+            border-radius: 5px;
+            box-shadow: inset 0 0 0 1px #fff3;
+            padding: 0
+        }
+
+        .cube-sticker.center {
+            cursor: default;
+            box-shadow: inset 0 0 0 2px #fff9
+        }
+
+        .palette-wrap {
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            gap: 4px;
+            margin: 0 0 12px
+        }
+
+        .palette {
+            display: flex;
+            gap: 11px
+        }
+
+        .color-counts { display: flex; flex-wrap: wrap; justify-content: center; gap: 6px; margin: 6px auto 2px }
+        .color-count { display: inline-flex; align-items: center; gap: 5px; border: 1px solid var(--line); border-radius: 999px; padding: 4px 8px; font-size: 11px; color: var(--muted) }
+        .color-count.valid { color: var(--green); border-color: #b9e5d4 }
+        .color-count.invalid { color: var(--red); border-color: #efc2c2 }
+        .color-count i { width: 9px; height: 9px; border-radius: 50%; border: 1px solid #0002 }
+
+        .swatch {
+            width: 20px;
+            height: 20px;
+            padding: 0;
+            border: 1px solid #0002;
+            border-radius: 50%;
+            background: var(--swatch)
+        }
+
+        .swatch.active {
+            outline: 2px solid var(--ink);
+            outline-offset: 3px
+        }
+
+        .face-nav {
+            position: sticky;
+            bottom: 0;
+            z-index: 4;
+            background: #fffffff2;
+            backdrop-filter: blur(12px);
+            border-top: 1px solid var(--line);
+            padding: 10px 0 calc(10px + env(safe-area-inset-bottom));
+            display: flex;
+            justify-content: space-between;
+            gap: 5px
+        }
+
+        .face-tab {
+            min-width: 0;
+            border: 0;
+            background: transparent;
+            border-radius: 10px;
+            padding: 4px 2px;
+            color: var(--muted);
+            font-size: 10px;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            gap: 2px
+        }
+
+        .face-tab.active {
+            background: var(--soft);
+            color: var(--ink)
+        }
+
+        .face-tab.done:after {
+            content: "";
+            position: absolute
+        }
+
+        .face-letter {
+            font-size: 11px;
+            font-weight: 650;
+            line-height: 1
+        }
+
+        .face-mini {
+            width: 22px;
+            height: 22px;
+            display: grid;
+            grid-template: repeat(3, 1fr)/repeat(3, 1fr);
+            gap: 1px;
+            padding: 2px;
+            border-radius: 5px;
+            opacity: .55
+        }
+
+        .face-tab.done .face-mini,
+        .face-tab.active .face-mini {
+            opacity: 1
+        }
+
+        .face-mini-cell {
+            min-width: 0;
+            border-radius: 1px;
+            border: 1px solid #0002
+        }
+
+        .tick {
+            height: 8px;
+            font-size: 9px;
+            color: var(--green)
+        }
+
+        .face-actions {
+            display: flex;
+            justify-content: center;
+            gap: 10px;
+            padding: 12px 0
+        }
+
+        .icon-btn,
+        .solve-btn,
+        .capture-btn {
+            border: 1px solid var(--line);
+            background: #fff;
+            border-radius: 11px;
+            min-height: 42px;
+            padding: 9px 13px;
+            font-size: 12px
+        }
+
+        .icon-btn .icon {
+            margin-right: 5px
+        }
+
+        .solve-btn,
+        .capture-btn {
+            background: #17191c;
+            color: #fff;
+            border-color: #17191c
+        }
+
+        #validate {
+            min-width: 132px;
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
+            gap: 4px
+        }
+
+        .camera-panel {
+            padding-top: 18px
+        }
+
+        .capture-preview { display: block; width: min(100%, 420px); max-height: 320px; object-fit: contain; margin: 12px auto; border-radius: 12px; background: #17191c }
+        #capturePreview { display: none !important }
+        #scanFaceTabs { position: static; justify-content: space-between; gap: 4px; padding: 4px 0; border: 0; background: transparent }
+        #scanFaceTabs .scan-face-tab { flex: 1; max-width: 56px; padding: 3px 1px; gap: 2px }
+        #scanFaceTabs .scan-face-thumb { display: block; width: 30px; height: 30px; object-fit: cover; border-radius: 5px; background: var(--soft) }
+        #scanFaceTabs .scan-face-empty { display: block; width: 30px; height: 30px; border: 1px dashed var(--line); border-radius: 5px; background: var(--soft) }
+        .camera-preview { position: absolute; inset: 0; z-index: 2; width: 100%; height: 100%; object-fit: contain; background: #111 }
+        .camera-wrap.showing-preview video,
+        .camera-wrap.showing-preview .scan-frame,
+        .camera-wrap.showing-preview .scan-dot { display: none }
+        #retake { position: absolute; z-index: 3; top: 8px; right: 8px; min-width: 32px; min-height: 32px; padding: 5px; border-radius: 50%; background: #17191ccc; color: #fff; border-color: #ffffff55; box-shadow: 0 1px 5px #0005 }
+
+        .camera-wrap {
+            width: min(100%, 380px);
+            aspect-ratio: 1;
+            position: relative;
+            margin: 16px auto 12px;
+            background: #f2f3f4;
+            border-radius: 16px;
+            overflow: hidden
+        }
+
+        .camera-wrap video {
+            width: 100%;
+            height: 100%;
+            object-fit: cover;
+            display: block;
+            margin:10px 0;
+        }
+
+        .scan-frame {
+            position: absolute;
+            inset: 11%;
+            border: 1px solid #ffffffd9;
+            border-radius: 12px;
+            box-shadow: 0 0 0 999px #0002;
+            pointer-events: none
+        }
+
+        .scan-frame:before {
+            content: none
+        }
+
+        .scan-frame:after {
+            content: "";
+            position: absolute;
+            left: 0;
+            right: 0;
+            top: 0;
+            height: 2px;
+            border: 0;
+            background: #fff;
+            box-shadow: 0 0 12px 2px #fff;
+            opacity: 0
+        }
+
+        .camera-wrap.scanning .scan-frame:after {
+            opacity: 1;
+            animation: scanner-beam 1.35s cubic-bezier(.35, 0, .25, 1) infinite alternate
+        }
+
+        .camera-wrap.scanning .scan-frame {
+            border-color: #fff;
+            box-shadow: 0 0 0 999px #0002, 0 0 0 2px #fff8
+        }
+
+        @keyframes scanner-beam {
+            to {
+                top: calc(100% - 2px)
+            }
+        }
+
+        .scan-dot {
+            position: absolute;
+            right: 16px;
+            top: 16px;
+            width: 8px;
+            height: 8px;
+            border-radius: 50%;
+            background: #fff;
+            box-shadow: 0 0 0 4px #0002;
+            opacity: 0
+        }
+
+        .scanning .scan-dot {
+            opacity: 1;
+            animation: pulse .8s infinite alternate
+        }
+
+        @keyframes pulse {
+            to {
+                opacity: .35
+            }
+        }
+
+        .camera-toolbar {
+            display: flex;
+            gap: 8px;
+            justify-content: center;
+            flex-wrap: wrap;
+            margin:15px 0;
+        }
+
+        #capture,
+        #analyzeCapture {
+            flex: 0 0 132px;
+            width: 132px;
+            min-width: 0;
+            min-height: 40px;
+            padding: 8px 12px;
+            border-radius: 12px;
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
+            gap: 7px;
+            white-space: nowrap
+        }
+
+        .message {
+            text-align: center;
+            font-size: 11px;
+            min-height: 18px;
+            color: var(--muted);
+            margin: 6px 0
+        }
+
+        .color-limit-message {
+            flex: none;
+            display: block;
+            width: 100%;
+            min-height: 16px;
+            margin: 0;
+            color: var(--red);
+            font-size: 10px;
+            line-height: 14px;
+            text-align: center
+        }
+
+        .faces-preview {
+            display: flex;
+            gap: 4px;
+            overflow: auto;
+            padding: 6px 0
+        }
+
+
+        .preview-face {
+            flex: 0 0 52px;
+            text-align: center;
+            font-size: 9px;
+            color: var(--muted)
+        }
+
+        .preview-grid {
+            display: grid;
+            grid-template-columns: repeat(3, 1fr);
+            gap: 2px;
+            margin-top: 4px
+        }
+
+        .preview-cell {
+            aspect-ratio: 1;
+            border-radius: 2px
+        }
+
+        .card {
+            border-top: 1px solid var(--line);
+            padding: 16px 0;
+            margin-top: 10px
+        }
+
+        .solution {
+            font: 12px/1.6 ui-monospace, monospace;
+            color: #45484d;
+            overflow-wrap: anywhere
+        }
+
+        .move-list { display: flex; flex-wrap: wrap; gap: 5px; margin: 9px 0 }
+        .move-token { border: 1px solid var(--line); border-radius: 6px; padding: 3px 7px; font: 12px ui-monospace, monospace; color: var(--muted) }
+        .move-token.done { color: var(--green); border-color: #b9e5d4 }
+        .move-token.current { color: #fff; background: #17191c; border-color: #17191c }
+        .solution-stats { display: flex; flex-wrap: wrap; gap: 12px; font-size: 11px; color: var(--muted) }
+
+        .check {
+            display: flex;
+            gap: 9px;
+            align-items: flex-start;
+            padding: 8px 0;
+            font-size: 12px;
+            color: #555
+        }
+
+        .check input {
+            accent-color: #222;
+            margin: 2px 0 0
+        }
+
+        .run-actions {
+            display: flex;
+            gap: 8px;
+            margin-top: 12px
+        }
+
+        .run-actions button {
+            flex: 1
+        }
+
+        .danger {
+            color: var(--red);
+            border-color: #f1dada
+        }
+
+        .progress {
+            height: 3px;
+            background: #eee;
+            margin: 12px 0;
+            overflow: hidden;
+            border-radius: 4px
+        }
+
+        .progress>div {
+            height: 100%;
+            width: 0;
+            background: #222;
+            transition: width .25s
+        }
+
+        .safety {
+            border: 1px solid #eee;
+            border-radius: 10px;
+            padding: 10px;
+            color: #777;
+            font-size: 11px;
+            margin-top: 12px
+        }
+
+        .error {
+            color: var(--red)
+        }
+
+        @media(min-width:600px) {
+            main {
+                padding-left: 25px;
+                padding-right: 25px
+            }
+
+            .cube-stage {
+                height: 390px
+            }
+
+            .face-nav {
+                position: static;
+                border: 1px solid var(--line);
+                border-radius: 12px;
+                padding: 6px 10px
+            }
+
+            .screen {
+                padding-top: 18px
+            }
+        }
+
+        /* Apple-inspired dark finish */
+        :root {
+            color-scheme: dark;
+            --ink: #f5f5f7;
+            --muted: #98989d;
+            --line: #38383a;
+            --soft: #1c1c1e;
+            --accent: #0a84ff;
+            --green: #30d158;
+            --red: #ff453a
+        }
+
+        body {
+            background: #000;
+            color: var(--ink)
+        }
+
+        .topbar {
+            border-color: #29292b
+        }
+
+        .mode {
+            background: #1c1c1e
+        }
+
+        .mode button.active {
+            background: #3a3a3c;
+            color: #fff;
+            box-shadow: 0 1px 3px #0008
+        }
+
+        .cube-stage {
+            perspective: 1000px
+        }
+
+        .cube {
+            transition: transform .24s cubic-bezier(.2, .8, .2, 1);
+            will-change: transform
+        }
+
+        .cube.dragging {
+            transition: none
+        }
+
+        .cube-face {
+            background: #28282a;
+            border-color: #080809;
+            box-shadow: 0 5px 16px #0009
+        }
+
+        .cube-sticker {
+            border-color: #151516;
+            box-shadow: inset 0 0 0 1px #ffffff12;
+            transition: filter .16s, transform .16s
+        }
+
+        .cube-sticker:not(.center):hover {
+            filter: brightness(1.12);
+            transform: translateZ(3px)
+        }
+
+        .cube-sticker.center {
+            opacity: 1;
+            filter: none;
+            box-shadow: inset 0 0 0 1px #ffffff55
+        }
+
+        .swatch {
+            border-color: #ffffff30
+        }
+
+        .swatch.active {
+            outline-color: #fff
+        }
+
+        .face-nav {
+            background: #000e;
+            border-color: #29292b
+        }
+
+        .face-tab.active {
+            background: #2c2c2e;
+            color: #fff
+        }
+
+        .tick {
+            color: #30d158
+        }
+
+        .icon-btn,
+        .icon-btn:active,
+        .capture-btn:active,
+        .solve-btn:active {
+            transform: scale(.97)
+        }
+
+        .solve-btn,
+        .capture-btn {
+            background: #0a84ff;
+            color: #fff;
+            border-color: #0a84ff
+        }
+
+        .camera-wrap {
+            background: #1c1c1e
+        }
+
+        .scan-frame {
+            box-shadow: 0 0 0 999px #0006
+        }
+
+        .camera-wrap.scanning .scan-frame {
+            box-shadow: 0 0 0 999px #0006, 0 0 0 2px #ffffff88
+        }
+
+        .message {
+            color: var(--muted)
+        }
+
+        .preview-face {
+            color: #8e8e93
+        }
+
+        .preview-cell {
+            border: 1px solid #ffffff16
+        }
+
+        .card {
+            border-color: #29292b
+        }
+
+        .solution {
+            color: #d1d1d6
+        }
+
+        .check {
+            color: #c7c7cc
+        }
+
+        .check input {
+            accent-color: #0a84ff
+        }
+
+        .progress {
+            background: #2c2c2e
+        }
+
+        .progress>div {
+            background: #0a84ff
+        }
+
+        .safety {
+            background: #1c1c1e;
+            border-color: #38383a;
+            color: #a1a1a6
+        }
+
+        .danger {
+            color: #ff6961;
+            border-color: #593331
+        }
+
+        .toast {
+            position: fixed;
+            z-index: 30;
+            left: 50%;
+            bottom: calc(18px + env(safe-area-inset-bottom));
+            display: flex;
+            align-items: center;
+            gap: 9px;
+            max-width: calc(100vw - 32px);
+            padding: 11px 15px;
+            border: 1px solid #ffffff1c;
+            border-radius: 14px;
+            background: #2c2c2eeb;
+            color: #f5f5f7;
+            box-shadow: 0 10px 35px #0009;
+            backdrop-filter: blur(18px);
+            font-size: 13px;
+            opacity: 0;
+            transform: translate(-50%, 12px) scale(.97);
+            pointer-events: none;
+            transition: opacity .22s ease, transform .28s cubic-bezier(.2, .8, .2, 1)
+        }
+
+        .upload-overlay {
+            position: fixed;
+            inset: 0;
+            z-index: 40;
+            display: grid;
+            place-items: center;
+            padding: 24px;
+            background: #090a0acc;
+            backdrop-filter: blur(14px)
+        }
+
+        .upload-card {
+            width: min(260px, 100%);
+            height: auto;
+            min-height: 0;
+            max-height: calc(100dvh - 32px);
+            overflow-y: auto;
+            overscroll-behavior: contain;
+            display: grid;
+            grid-auto-rows: max-content;
+            justify-items: center;
+            gap: 8px;
+            padding: 16px;
+            border: 1px solid #34373e;
+            border-radius: 22px;
+            background: #17191c;
+            color: #f4f5f6;
+            box-shadow: 0 22px 70px #0009;
+            font-size: 13px
+        }
+
+        .scan-process-card {
+            position: relative;
+            align-self: center;
+            width: min(460px, 100%);
+            height: 540px;
+            min-height: 0;
+            grid-template-columns: minmax(0, 1fr);
+            grid-template-areas: "cube" "spinner" "message" "moves" "progress" "timer" "safety" "checks" "actions";
+            align-content: start;
+            justify-items: center;
+            gap: 8px;
+            padding: 24px;
+            text-align: center
+        }
+        .scan-process-card .upload-spinner { border-color: #dfe3e8; border-top-color: #007aff }
+        .scan-process-card > .process-cube-stage { grid-area: cube; width: 100%; height: 270px; min-height: 250px; margin: 0; }
+        .scan-process-card > .upload-spinner { grid-area: spinner }
+        .scan-process-card > #uploadMessage { grid-area: message; display: block; max-width: 100%; overflow-wrap: anywhere }
+        .scan-process-card > .scan-overlay-moves { grid-area: moves }
+        .scan-process-card > .scan-overlay-progress { grid-area: progress }
+        .scan-process-card > .scan-overlay-timer { grid-area: timer }
+        .scan-process-card > .scan-overlay-safety { grid-area: safety }
+        .scan-process-card > .scan-placement-checks { grid-area: checks }
+        .scan-process-card > .scan-overlay-actions { grid-area: actions }
+        .process-cube-stage { width: 180px; height: 132px; min-height: 132px; margin: -3px auto -4px; perspective: 650px; touch-action: none; cursor: grab }
+        .process-cube-stage.dragging { cursor: grabbing }
+        .process-cube { --cube: 90px; --cube-depth: 45px; transform: rotateX(-24deg) rotateY(-35deg); transition: transform .2s ease }
+        .process-cube .cube-face { gap: 2px; padding: 3px }
+        .process-cube .cube-sticker { border-radius: 2px }
+        .scan-overlay-moves { margin: 1px 0; color: #f4f5f6; font-size: 14px; font-weight: 650; font-variant-numeric: tabular-nums }
+        .scan-overlay-progress { width: 100%; height: 3px; overflow: hidden; border-radius: 4px; background: #34373e }
+        #scanOverlayProgressBar { width: 0; height: 100%; border-radius: inherit; background: #007aff; transition: width .25s ease }
+        .scan-overlay-timer { margin: 0; color: #aeb2bb; font: 12px ui-monospace, monospace; font-variant-numeric: tabular-nums }
+        .scan-overlay-safety { max-width: 300px; margin: 0; color: #8f939b; font-size: 10px; line-height: 1.35 }
+        .scan-placement-checks { width: 100%; display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 7px; color: #c4c7ce; font-size: 10px }
+        .scan-placement-checks label { min-width: 0; min-height: 40px; display: flex; align-items: center; justify-content: flex-start; gap: 8px; padding: 5px 6px; border: 0; border-radius: 0; background: transparent; line-height: 1.25; text-align: left; cursor: pointer }
+        .scan-placement-checks label:has(input:checked) { background: transparent; color: #77d6ad }
+        .scan-placement-checks input { appearance: none; width: 18px; height: 18px; flex: none; margin: 0; display: grid; place-items: center; border: 1.5px solid #626873; border-radius: 50%; background: #202328; cursor: pointer; transition: border-color .16s ease, background .16s ease, box-shadow .16s ease }
+        .scan-placement-checks input::before { content: ""; width: 8px; height: 8px; border-radius: 50%; background: #fff; transform: scale(0); transition: transform .14s ease }
+        .scan-placement-checks input:checked { border-color: #30d158; background: #30d158; box-shadow: 0 0 0 3px #30d15820 }
+        .scan-placement-checks input:checked::before { transform: scale(1) }
+        .scan-placement-checks input:focus-visible { outline: 2px solid #83baff; outline-offset: 3px }
+        .scan-overlay-actions { width: 100%; display: flex; align-items: center; justify-content: center; flex-wrap: wrap; gap: 9px; margin-top: 3px }
+        #scanOverlayRetake, #scanOverlayStart, #scanOverlayStop, #scanOverlayAgain, #scanOverlayClose { min-height: 42px; border-radius: 14px; font-size: 13px; font-weight: 600; transition: transform .12s ease, background .15s ease, box-shadow .15s ease, border-color .15s ease }
+        .overlay-control-icon { width: 16px; height: 16px; flex: none; fill: currentColor }
+        #scanOverlayRetake { width: 44px; min-width: 44px; padding: 5px; border-color: #393c43; color: #f4f5f6; background: #25282e; font-size: 21px; line-height: 1 }
+        #scanOverlayStart, #scanOverlayStop { min-width: 112px; display: inline-flex; align-items: center; justify-content: center; gap: 8px; padding: 9px 18px; border: 1px solid transparent; box-shadow: none }
+        #scanOverlayAgain { min-width: 132px; display: inline-flex; align-items: center; justify-content: center; gap: 8px; padding: 9px 18px; border: 1px solid #355b47; color: #a9edc4; background: #1b2b22 }
+        #scanOverlayAgain:hover { border-color: #47795d; background: #22382a }
+        #scanOverlayStart { border-color: #278aff; color: #fff; background: #087df0 }
+        #scanOverlayStart:hover:not(:disabled) { background: #1688fa }
+        #scanOverlayStop { border-color: #7d3439; color: #ff9b9b; background: #351e22 }
+        #scanOverlayStop:hover:not(:disabled) { border-color: #a9444a; color: #fff; background: #482226 }
+        #scanOverlayStart:disabled, #scanOverlayStop:disabled { opacity: .48; box-shadow: none }
+        #scanOverlayStop:not(:disabled) .overlay-control-icon { animation: stopIconPulse 1.25s ease-in-out infinite }
+        @keyframes stopIconPulse { 50% { opacity: .58; transform: scale(.86) } }
+        #scanOverlayClose.scan-overlay-close { position: absolute; top: 10px; right: 10px; z-index: 2; display: grid; place-items: center; width: 34px; min-width: 34px; height: 34px; min-height: 34px; padding: 0; border: 0; border-radius: 50%; color: #aeb2bb; background: transparent; font: 26px/1 Arial, sans-serif; cursor: pointer }
+        #scanOverlayClose.scan-overlay-close:hover { color: #fff; background: transparent }
+        #scanOverlayClose.scan-overlay-close.hidden { display: none }
+        #scanOverlayRetake:hover { background: #30343b }
+        #scanOverlayRetake:active, #scanOverlayStart:active:not(:disabled), #scanOverlayStop:active:not(:disabled), #scanOverlayAgain:active { transform: scale(.97) }
+        .scan-overlay-actions button:focus-visible { outline: 3px solid #007aff55; outline-offset: 2px }
+
+        .upload-spinner {
+            width: 26px;
+            height: 26px;
+            border: 2px solid #ffffff35;
+            border-top-color: #0a84ff;
+            border-radius: 50%;
+            animation: spin .8s linear infinite
+        }
+
+        @keyframes spin {
+            to {
+                transform: rotate(360deg)
+            }
+        }
+
+        .solve-timer {
+            font: 12px ui-monospace, monospace;
+            color: var(--muted);
+            text-align: center;
+            min-height: 16px
+        }
+
+        .toast.visible {
+            opacity: 1;
+            transform: translate(-50%, 0) scale(1)
+        }
+
+        .toast-glyph {
+            width: 20px;
+            height: 20px;
+            display: grid;
+            place-items: center;
+            border-radius: 50%;
+            background: #30d158;
+            color: #07140d;
+            font-size: 12px;
+            font-weight: 700;
+            flex: none
+        }
+
+        .toast.error .toast-glyph {
+            background: #ff453a;
+            color: white
+        }
+
+        .toast.info .toast-glyph {
+            background: #0a84ff;
+            color: white
+        }
+
+        @media(min-width:600px) {
+            .face-nav {
+                background: #111113;
+                border-color: #29292b
+            }
+        }
+
+        @media(prefers-reduced-motion:reduce) {
+
+            *,
+            *:before,
+            *:after {
+                scroll-behavior: auto !important;
+                animation-duration: .01ms !important;
+                transition-duration: .01ms !important
+            }
+        }
+
+        @media(max-width:600px) {
+            .upload-overlay { padding: max(12px, env(safe-area-inset-top)) 12px max(12px, env(safe-area-inset-bottom)) }
+            .scan-process-card { width: min(370px, 100%); height: 500px; max-height: calc(100dvh - 24px); gap: 7px; padding: 16px; border-radius: 20px }
+            .scan-process-card > .process-cube-stage { height: 250px; min-height: 200px; margin: -3px auto -4px }
+            .scan-placement-checks { gap: 3px; font-size: 9px }
+            .scan-placement-checks label { min-height: 38px; gap: 4px; padding: 4px 1px }
+            .scan-placement-checks input { width: 16px; height: 16px }
+            .scan-overlay-actions { gap: 7px }
+            #scanOverlayStart { min-width: 112px }
+
+            .status-group { gap: 8px !important }
+            .status-group .status { gap: 5px; font-size: 10px }
+
+            html,
+            body {
+                height: 100%;
+                overscroll-behavior: none
+            }
+
+            main {
+                height: 100svh;
+                height: 100dvh;
+                min-height: 0;
+                display: flex;
+                flex-direction: column;
+                overflow-y: auto;
+                overflow-x: hidden;
+                padding: env(safe-area-inset-top) 12px calc(16px + env(safe-area-inset-bottom))
+            }
+
+            .topbar {
+                height: 40px;
+                min-height: 40px;
+                margin-top:25px;
+            }
+
+            .screen {
+                flex: none;
+                display: flex;
+                flex-direction: column;
+                padding: 8px 0 12px
+            }
+
+            #manualPane {
+                display: flex;
+                flex: none;
+                flex-direction: column;
+                gap: 10px
+            }
+
+            .mode {
+                flex: none;
+                padding: 3px;
+                margin:10px 0;
+            }
+
+            .mode button {
+                padding: 7px;
+                font-size: 12px
+            }
+
+            .view-mode-toggle { width: 34px; height: 34px; padding: 7px; border-radius: 10px }
+            .view-mode-toggle svg { width: 19px; height: 19px }
+
+            .face-caption {
+                margin: 10px 0;
+                font-size: 12px
+
+            }
+
+            .hint {
+                font-size: 10px;
+                margin: 2px 0
+            }
+
+            .cube-stage {
+                flex: none;
+                min-height: 0;
+                display: grid;
+                place-items: center;
+                width: 100%;
+                height: min(52svh, 420px);
+                max-height: 360px;
+                margin: 20px 0 12px
+            }
+
+            .cube {
+                --cube-size: clamp(140px, min(46vw, 28svh), 210px);
+                --cube-depth: calc(var(--cube-size) / 2);
+                width: var(--cube-size);
+                height: var(--cube-size)
+            }
+
+            .cube-face[data-face="F"] {
+                transform: translateZ(var(--cube-depth))
+            }
+
+            .cube-face[data-face="B"] {
+                transform: rotateY(180deg) translateZ(var(--cube-depth))
+            }
+
+            .cube-face[data-face="R"] {
+                transform: rotateY(90deg) translateZ(var(--cube-depth))
+            }
+
+            .cube-face[data-face="L"] {
+                transform: rotateY(-90deg) translateZ(var(--cube-depth))
+            }
+
+            .cube-face[data-face="U"] {
+                transform: rotateX(90deg) translateZ(var(--cube-depth))
+            }
+
+            .cube-face[data-face="D"] {
+                transform: rotateX(-90deg) translateZ(var(--cube-depth))
+            }
+
+            .palette-wrap {
+                margin: 2px 0 5px;
+                flex: none
+            }
+
+            .palette {
+                gap: 15px
+            }
+
+            .swatch {
+                width: 19px;
+                height: 19px
+            }
+
+            .face-nav {
+                position: static;
+                flex: none;
+                width: fit-content;
+                max-width: 100%;
+                align-self: center;
+                margin: 2px 0;
+                padding: 4px 0;
+                justify-content: center;
+                gap: 3px
+            }
+
+            .face-tab {
+                width: 42px;
+                min-width: 42px;
+                flex: 0 0 42px;
+                padding: 3px 0;
+                gap: 1px;
+                font-size: 9px
+            }
+
+            .face-tab.active {
+                padding-top: 1px;
+                padding-bottom: 1px;
+                border-radius: 8px
+            }
+
+            .face-letter {
+                font-size: 12px
+            }
+
+            .tick {
+                height: 9px
+            }
+
+            .face-actions {
+                flex: none;
+                padding: 8px 0 calc(8px + env(safe-area-inset-bottom));
+                gap: 6px
+            }
+
+            .icon-btn,
+            .solve-btn,
+            .capture-btn {
+                min-height: 32px;
+                padding: 5px 9px
+            }
+
+            #validate { min-width: 116px; font-size: 11px }
+
+            .message {
+                min-height: 14px;
+                font-size: 10px;
+                margin-top: 25px;
+                margin-bottom: 2px;
+            }
+
+            .faces-preview {
+                display: none
+            }
+
+            .camera-panel {
+                flex: 1;
+                min-height: 0;
+                display: flex;
+                flex-direction: column;
+                padding-top: 6px
+            }
+
+            .camera-wrap {
+                width: min(100%, 500px);
+                max-width: 500px;
+                flex: none;
+                margin: 5px auto 7px;
+                border-radius: 13px
+            }
+
+            .camera-toolbar {
+                flex: none
+            }
+
+            .card {
+                margin-top: 6px;
+                padding: 10px 0
+            }
+
+            .safety {
+                padding: 7px;
+                margin-top: 7px
+            }
+
+            .check {
+                padding: 5px 0;
+                font-size: 11px
+            }
+
+            .run-actions {
+                margin-top: 7px
+            }
+
+            .toast {
+                bottom: calc(64px + env(safe-area-inset-bottom))
+            }
+        }
+
+        @media(max-width:600px) and (max-height:620px) {
+            .topbar {
+                height: 36px;
+                min-height: 36px
+            }
+
+            .cube {
+                --cube-size: clamp(130px, min(44vw, 25svh), 190px);
+                --cube-depth: calc(var(--cube-size) / 2)
+            }
+
+            .cube-stage {
+                height: min(36svh, 250px);
+                max-height: 250px;
+                min-height: 120px;
+                margin: 6px 0 8px
+            }
+
+            .camera-wrap {
+                width: min(100%, 35svh);
+                max-width: 35svh
+            }
+
+            .face-actions {
+                padding: 4px 0 0
+            }
+
+            .camera-panel .face-caption {
+                margin-top: 2px
+            }
+
+            .camera-panel .hint {
+                display: none
+            }
+        }
+
+        #clearFace {
+            background: transparent;
+            border-color: transparent;
+            box-shadow: none
+        }
+
+        .run-overlay {
+            position: fixed;
+            inset: 0;
+            z-index: 50;
+            display: grid;
+            place-items: center;
+            padding: max(14px, env(safe-area-inset-top)) 14px max(14px, env(safe-area-inset-bottom));
+            background: rgb(8 9 11 / 82%);
+            backdrop-filter: blur(3px)
+        }
+
+        .run-dialog {
+            width: min(100%, 340px);
+            padding: 20px 18px 16px;
+            border: 1px solid #34373e;
+            border-radius: 14px;
+            color: #f4f5f6;
+            background: #17191c;
+            box-shadow: 0 16px 48px #0006;
+            text-align: center
+        }
+
+        .run-dialog-icon { width: 22px; height: 22px; margin: 0 auto 9px; fill: none; stroke: #9ca3ad; stroke-width: 1.5; stroke-linecap: round; stroke-linejoin: round }
+        .run-dialog h2 { margin: 0; font-size: 16px; letter-spacing: -.015em }
+        .run-dialog-message { margin: 7px 0 13px; color: #aeb2bb; font-size: 12px }
+        .run-dialog-spinner { margin: 0 auto 2px }
+        .run-dialog-result { display: grid; gap: 2px; margin: 14px 0; color: #aeb2bb; font-size: 11px }
+        .run-dialog-result strong { color: #fff; font-size: 29px; line-height: 1.1; font-variant-numeric: tabular-nums }
+        .run-countdown { margin: 12px 0; color: #fff; font-size: 38px; font-weight: 650; font-variant-numeric: tabular-nums }
+        .run-dialog-time { margin: 10px 0; color: #d4d7dc; font-size: 13px; font-variant-numeric: tabular-nums }
+        .run-dialog-error { margin: 10px 0; color: #ff8b8b; font-size: 12px }
+        .run-dialog-actions { display: flex; justify-content: center; flex-wrap: wrap; gap: 7px; margin-top: 14px }
+        .run-dialog-actions button { min-height: 36px; padding: 7px 12px; border-radius: 9px; font-size: 12px }
+        .run-dialog-actions .icon-btn { border-color: #315b82; color: #dcecff; background: #1b2835 }
+        .run-dialog-actions .icon-btn:hover { background: #22364a }
+        .run-dialog-actions .solve-btn { border-color: #0a84ff; color: #fff; background: #0a84ff }
+        .run-dialog-actions .danger { border-color: #523536; color: #ff9690; background: #2a2022 }
+        .run-dialog-actions button:focus-visible { outline: 2px solid #76baff; outline-offset: 2px }
+
+        @media(max-width:600px) {
+            .run-dialog { padding: 18px 16px 15px }
+        }
+
+        #clearFace:focus-visible {
+            outline: 2px solid #0a84ff;
+            outline-offset: 2px
+        }
+
+        .face-nav {
+            background: none;
+            border: 0
+        }
+        @media(min-width:760px) {
+            main {
+                width: min(100%, 900px);
+                padding: 12px 28px 20px
+            }
+
+            .topbar { height: 48px }
+            .screen { padding: 8px 0 }
+
+            .mode {
+                max-width: 460px;
+                margin: 0 auto 12px;
+                padding: 3px
+            }
+
+            .mode button { padding: 7px 10px }
+
+            #manualPane {
+                display: grid;
+                grid-template-columns: minmax(0, 1fr);
+                grid-template-areas:
+                    "caption"
+                    "hint"
+                    "cube"
+                    "palette"
+                    "faces"
+                    "actions"
+                    "message"
+                    "preview";
+                align-items: center;
+                justify-items: center;
+                row-gap: 4px
+            }
+
+            #faceTitle { grid-area: caption; margin: 4px 0 0; text-align: center }
+            #manualHint { grid-area: hint; text-align: center }
+
+            .cube-stage {
+                grid-area: cube;
+                width: min(100%, 440px);
+                height: 330px;
+                min-height: 0
+            }
+
+            .cube {
+                --cube: 170px;
+                --cube-depth: 85px
+            }
+
+            .palette-wrap {
+                grid-area: palette;
+                width: min(100%, 420px);
+                margin: 0 auto 8px
+            }
+
+            #faceTabs {
+                grid-area: faces;
+                width: min(100%, 420px);
+                justify-content: center;
+                padding: 4px 0
+            }
+
+            .face-tab { padding: 4px 5px }
+
+            .face-actions {
+                grid-area: actions;
+                width: min(100%, 420px);
+                justify-content: center;
+                padding: 6px 0
+            }
+
+            #validationState { grid-area: message; width: min(100%, 420px); margin: 0; text-align: center }
+            #confirmed { grid-area: preview; width: min(100%, 420px); align-self: start }
+
+            .camera-panel {
+                display: grid;
+                grid-template-columns: minmax(340px, 1.1fr) minmax(300px, .9fr);
+                grid-template-areas:
+                    "caption caption"
+                    "hint hint"
+                    "camera faces"
+                    "camera tools"
+                    "camera state";
+                align-items: center;
+                gap: 8px 36px;
+                padding: 4px 12px 12px
+            }
+
+            #scanFaceTitle { grid-area: caption; margin: 4px 0 0 }
+            .camera-panel > .hint { grid-area: hint; margin-bottom: 8px }
+            .camera-wrap {
+                grid-area: camera;
+                width: min(100%, 390px);
+                margin: 0 auto;
+                border: 1px solid #38383a;
+                border-radius: 18px
+            }
+
+            .camera-toolbar {
+                grid-area: tools;
+                justify-content: flex-start;
+                gap: 10px
+            }
+
+            #capture,
+            #analyzeCapture { min-width: 0; min-height: 38px }
+            #faceState { grid-area: state; margin: 0; text-align: left; min-height: 20px }
+
+            #scanFaceTabs {
+                grid-area: faces;
+                justify-content: space-around;
+                border-top: 1px solid #29292b;
+                padding-top: 10px;
+                margin: 10px 5px 0;
+            }
+
+
+            .card {
+                margin-top: 4px;
+                padding: 10px 0
+            }
+        }
+

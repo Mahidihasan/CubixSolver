@@ -64,6 +64,10 @@ bool parseSigned(const char *s, long &value) {
 }
 
 void handleLine(char *line) {
+  if (strcmp(line, "PING") == 0) {
+    Serial.println(F("PONG"));
+    return;
+  }
   // Readiness is explicit so the Pi can keep the UI in scan-only mode until
   // the hardware configuration has been reviewed and enabled.
   if (strcmp(line, "STATUS") == 0) {
@@ -163,7 +167,7 @@ void loop() {
         }
       }
     } else if (c == '\r') {
-      if (!discardingLine && lineLength + 1 < sizeof(lineBuffer)) lineBuffer[lineLength++] = c;
+      continue;
     } else if (!discardingLine) {
       lineLength = 0;
       discardingLine = true;
