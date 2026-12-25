@@ -6,7 +6,7 @@
   "rewrites": [
     {
       "source": "/api/:path*",
-      "destination": "https://your-tunnel-host.example/api/:path*"
+      "destination": "https://records-doctor-relates-development.trycloudflare.com/api/:path*"
     }
   ]
 }
