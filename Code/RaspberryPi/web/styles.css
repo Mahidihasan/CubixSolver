@@ -422,7 +422,7 @@
         #scanFaceTabs .scan-face-tab { flex: 1; max-width: 56px; padding: 3px 1px; gap: 2px }
         #scanFaceTabs .scan-face-thumb { display: block; width: 30px; height: 30px; object-fit: cover; border-radius: 5px; background: var(--soft) }
         #scanFaceTabs .scan-face-empty { display: block; width: 30px; height: 30px; border: 1px dashed var(--line); border-radius: 5px; background: var(--soft) }
-        .camera-preview { position: absolute; inset: 0; z-index: 2; width: 100%; height: 100%; object-fit: contain; background: #111 }
+        .camera-preview { position: absolute; inset: 0; z-index: 2; width: 100%; height: 100%; object-fit: contain; border-radius: inherit; background: #111 }
         .camera-wrap.showing-preview video,
         .camera-wrap.showing-preview .scan-frame,
         .camera-wrap.showing-preview .scan-dot { display: none }
@@ -435,6 +435,7 @@
             margin: 16px auto 12px;
             background: #f2f3f4;
             border-radius: 16px;
+            isolation: isolate;
             overflow: hidden
         }
 
@@ -443,7 +444,8 @@
             height: 100%;
             object-fit: cover;
             display: block;
-            margin:10px 0;
+            margin: 0;
+            border-radius: inherit;
         }
 
         .scan-frame {
@@ -1027,8 +1029,8 @@
 
         @media(max-width:600px) {
             .upload-overlay { padding: max(12px, env(safe-area-inset-top)) 12px max(12px, env(safe-area-inset-bottom)) }
-            .scan-process-card { width: min(370px, 100%); height: 500px; max-height: calc(100dvh - 24px); gap: 7px; padding: 16px; border-radius: 20px }
-            .scan-process-card > .process-cube-stage { height: 250px; min-height: 200px; margin: -3px auto -4px }
+            .scan-process-card { width: min(520px, 100%); height: auto; max-height: calc(100dvh - 24px); gap: 6px; padding: 14px 18px; border-radius: 20px }
+            .scan-process-card > .process-cube-stage { height: 170px; min-height: 150px; margin: -3px auto -4px }
             .scan-placement-checks { gap: 3px; font-size: 9px }
             .scan-placement-checks label { min-height: 38px; gap: 4px; padding: 4px 1px }
             .scan-placement-checks input { width: 16px; height: 16px }
