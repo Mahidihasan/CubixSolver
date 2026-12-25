@@ -1355,6 +1355,73 @@
             background: none;
             border: 0
         }
+        @media(max-width:600px) {
+            main {
+                overflow: hidden;
+                padding-top: env(safe-area-inset-top);
+                padding-bottom: env(safe-area-inset-bottom)
+            }
+
+            .topbar {
+                margin-top: 8px
+            }
+
+            .screen {
+                flex: 1;
+                min-height: 0;
+                padding: 4px 0
+            }
+
+            #manualPane {
+                flex: 1;
+                min-height: 0;
+                gap: clamp(3px, 1svh, 8px)
+            }
+
+            .mode {
+                margin: 0
+            }
+
+            .face-caption {
+                margin: 2px 0
+            }
+
+            .cube-stage {
+                flex: 1;
+                min-height: 100px;
+                height: auto;
+                max-height: none;
+                margin: 0
+            }
+
+            .face-nav {
+                margin: 0;
+                padding: 2px 0
+            }
+
+            .face-actions {
+                padding: 3px 0
+            }
+
+            .message {
+                margin: 0
+            }
+
+            .camera-panel {
+                gap: 2px
+            }
+
+            .camera-wrap {
+                width: min(100%, 42svh);
+                max-width: 42svh;
+                margin: 3px auto
+            }
+
+            .camera-toolbar {
+                margin: 3px 0
+            }
+        }
+
         @media(min-width:760px) {
             main {
                 width: min(100%, 900px);

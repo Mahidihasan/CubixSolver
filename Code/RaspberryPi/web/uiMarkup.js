@@ -93,7 +93,6 @@ export const uiMarkup = String.raw`<main>
                     <div class="palette" id="palette"></div>
                     <div id="colorCounts" class="color-counts hidden" aria-live="polite"></div>
                 </div>
-                <p id="manualDiagnostics" class="manual-diagnostics" role="status" aria-live="polite"></p>
                 <div class="face-nav" id="faceTabs" aria-label="Cube faces"></div>
                 <div class="face-actions"><button id="clearFace" class="icon-btn" aria-label="Reset current face" title="Reset current face"><svg
                             class="icon" viewBox="0 0 24 24">

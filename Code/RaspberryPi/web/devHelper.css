@@ -20,6 +20,4 @@
 .dev-helper-actions [data-action="validate"]:hover { background: #36393f }
 .dev-helper-drawer output { display: block; min-height: 42px; max-height: 190px; overflow: auto; margin-top: 12px; padding: 9px 10px; border-radius: 10px; color: #5d6269; background: #f6f7f8; white-space: pre-wrap; overflow-wrap: anywhere; font: 10px/1.5 ui-monospace, SFMono-Regular, Consolas, monospace }
 .dev-helper-drawer output.error { color: #a23030; background: #fff1f1 }
-.manual-diagnostics { width: min(100%, 480px); margin: 0 auto 6px; color: #73777e; text-align: center; font-size: 10px; line-height: 1.55; font-variant-numeric: tabular-nums }
-.manual-diagnostics.valid { color: #197a58 }
 @media (max-width: 420px) { .dev-helper { right: max(12px, env(safe-area-inset-right)); bottom: max(12px, env(safe-area-inset-bottom)) } .dev-helper-drawer { padding: 14px; bottom: 54px } .dev-helper-fixtures { grid-template-columns: repeat(2, minmax(0, 1fr)) } }
