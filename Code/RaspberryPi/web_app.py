@@ -5,7 +5,9 @@ import io
 import json
 import os
 import subprocess
+import sys
 import threading
+import time
 from email import policy
 from email.parser import BytesParser
 from http.server import SimpleHTTPRequestHandler, ThreadingHTTPServer
@@ -19,7 +21,6 @@ ROOT = Path(__file__).resolve().parent
 FACE_ORDER = "UDFBRL"
 FACE_COLORS = {"U": "R", "D": "O", "F": "W", "B": "Y", "R": "G", "L": "B"}
 SCAN_LIMIT = 8 * 1024 * 1024
-
 
 class RetakeRequired(ValueError):
     def __init__(self, face, reason):
@@ -77,7 +78,7 @@ def scan_image(face, image_bytes):
 
 
 class App:
-    def __init__(self, solver, port, calibration):
+    def __init__(self, solver, port, calibration, status_timeout=4.0, boot_settle=2.5):
         self.solver = str(Path(solver).resolve())
         self.mosaic_solver = MosaicSolver(self.solver)
         self.serial_port = port
@@ -85,6 +86,9 @@ class App:
         self.lock = threading.RLock()
         self.serial_lock = threading.RLock()
         self.client = None
+        self.client_opened_at = None
+        self.status_timeout = status_timeout
+        self.boot_settle = boot_settle
         self.resume_event = threading.Event()
         self.resume_event.set()
         self.state = {"phase": "idle", "completed": 0, "total": 0, "error": None, "moves": []}
@@ -107,7 +111,19 @@ class App:
         with self.serial_lock:
             if self.client is None:
                 self.client = MegaClient(self.serial_port)
+                self.client_opened_at = time.monotonic()
             return self.client
+
+    def query_mega_status(self):
+        """Query readiness after allowing a newly opened Mega to reboot."""
+        with self.serial_lock:
+            client = self.serial()
+            elapsed = (time.monotonic() - self.client_opened_at
+                       if self.client_opened_at is not None else self.boot_settle)
+            settle_remaining = self.boot_settle - elapsed
+            if settle_remaining > 0:
+                time.sleep(settle_remaining)
+            return client.status(timeout=self.status_timeout)
 
     def status(self):
         with self.lock:
@@ -118,13 +134,16 @@ class App:
                         "calibration_ready": set(self.calibration) == set(FACE_ORDER),
                         "can_start": self.state["phase"] not in ("error", "stopped")}
         try:
-            with self.serial_lock:
-                mega = self.serial().status()
+            mega = self.query_mega_status()
         except Exception as exc:
-            with self.serial_lock:
-                if self.client:
-                    self.client.close()
-                    self.client = None
+            # A STATUS timeout is recoverable: reopening this USB serial port
+            # toggles DTR and restarts the Mega bootloader on the next poll.
+            # Drop the client only for actual transport I/O failures.
+            if isinstance(exc, (OSError, IOError)) and not isinstance(exc, TimeoutError):
+                with self.serial_lock:
+                    if self.client:
+                        self.client.close()
+                        self.client = None
             mega = "DISCONNECTED"
             error = str(exc)
         else:
@@ -151,8 +170,7 @@ class App:
         if set(self.calibration) != set(FACE_ORDER):
             raise ValueError("set calibrated quarter-turn pulse counts for all six faces before execution")
         commands = [move_to_motor_command(move, self.calibration) for move in moves]
-        with self.serial_lock:
-            mega = self.serial().status()
+        mega = self.query_mega_status()
         if mega != "READY":
             raise ValueError("Mega is " + mega + "; motor execution is disabled")
         with self.lock:
@@ -180,8 +198,7 @@ class App:
         if set(self.calibration) != set(FACE_ORDER):
             raise ValueError("set calibrated quarter-turn pulse counts for all six faces before execution")
         commands = [move_to_motor_command(move, self.calibration) for move in moves]
-        with self.serial_lock:
-            mega = self.serial().status()
+        mega = self.query_mega_status()
         if mega != "READY":
             raise ValueError("Mega is " + mega + "; motor execution is disabled")
         with self.lock:
@@ -241,11 +258,27 @@ class Handler(SimpleHTTPRequestHandler):
     cors_origins = ()
     api_key = ""
 
+    @staticmethod
+    def web_directory():
+        built = ROOT / "web" / "dist"
+        return str(built if (built / "index.html").is_file() else ROOT / "web")
+
     def __init__(self, *args, **kwargs):
-        super().__init__(*args, directory=str(ROOT / "web"), **kwargs)
+        super().__init__(*args, directory=self.web_directory(), **kwargs)
 
     def log_message(self, fmt, *args):
         print("web:", fmt % args)
+
+    def log_api_error(self, path, returncode=None, cube=None, stderr=""):
+        diagnostic = {
+            "endpoint": path,
+            "returncode": returncode,
+            "cube_length": len(cube) if isinstance(cube, str) else None,
+            "stderr": str(stderr or "").strip(),
+        }
+        if self.api_key:
+            diagnostic["stderr"] = diagnostic["stderr"].replace(self.api_key, "[REDACTED]")
+        print("api_error " + json.dumps(diagnostic, ensure_ascii=True), file=sys.stderr, flush=True)
 
     def send_json(self, status, payload):
         raw = json.dumps(payload).encode("utf-8")
@@ -324,8 +357,9 @@ class Handler(SimpleHTTPRequestHandler):
             super().do_GET()
 
     def do_POST(self):
+        path = urlparse(self.path).path
+        body = {}
         try:
-            path = urlparse(self.path).path
             if not self.authorized_control(path):
                 return
             if path == "/api/cube/scan":
@@ -333,6 +367,7 @@ class Handler(SimpleHTTPRequestHandler):
                 try:
                     stickers = scan_image(face, image)
                 except RetakeRequired as exc:
+                    self.log_api_error(path, cube=None, stderr=str(exc))
                     self.send_json(422, {"error": str(exc), "retake": True, "face": exc.face})
                     return
                 self.send_json(200, {"face": face, "stickers": stickers})
@@ -358,7 +393,13 @@ class Handler(SimpleHTTPRequestHandler):
         except (ValueError, KeyError, json.JSONDecodeError) as exc:
             self.send_json(400, {"error": str(exc)})
         except subprocess.CalledProcessError as exc:
-            self.send_json(422, {"error": exc.stderr.strip() or "original solver rejected this cube"})
+            cube = body.get("cube") if isinstance(body, dict) else None
+            self.log_api_error(path, returncode=exc.returncode, cube=cube, stderr=exc.stderr)
+            self.send_json(422, {
+                "error": exc.stderr.strip() or "original solver rejected this cube",
+                "returncode": exc.returncode,
+                "replay_failed": exc.returncode == 3,
+            })
         except Exception as exc:
             self.send_json(503, {"error": str(exc)})
 
@@ -383,6 +424,8 @@ def main():
                 calibration[face] = int(value)
             if set(calibration) != set(FACE_ORDER) or any(x <= 0 for x in calibration.values()):
                 raise ValueError
+            if all(value == 200 for value in calibration.values()):
+                parser.error("U=200,D=200,F=200,B=200,R=200,L=200 are placeholders; supply measured per-face calibration")
     except ValueError:
         parser.error("provide six positive per-face values: U=...,D=...,F=...,B=...,R=...,L=...")
     app = App(args.solver, args.port, calibration)

@@ -8,10 +8,21 @@ char pair[4][2] = { { 'R', 'G' }, { 'G', 'O' }, { 'B', 'R' }, { 'O', 'B' } };  /
 String move[100];                                                              //the catalog of all the moves that the cube should make
 int move_num = 0;                                                              //counter for the number of moves
 int start = 0;                                                                 //the starting index for printing the moves of the current step
+static bool solver_error = false;
 
 //**FUNCTIONS***************************************************************************************
 //turns a specified side of the cube num number of times by rearranging the matrix
 void turnSide(int side, int turn) {
+  // Solver stages use this primitive for every state transition. Reject bad
+  // indices/counts before touching the cube or the fixed-size move catalog.
+  if (side < 0 || side >= 6 || turn < 0 || turn > 3) {
+    solver_error = true;
+    return;
+  }
+  if (turn != 0 && (move_num < 0 || move_num >= 100)) {
+    solver_error = true;
+    return;
+  }
   //defines the block number (of the old cube) that will be in the place of the corresponding index after one right turn
   //this is the same assignment for all sides
   //for example: the new block[0] is the old block[2]
@@ -374,6 +385,7 @@ void pullTrigger(int face, int side) {
 }
 //checks a corner to see if it has the colors the user is looking for
 int cornerCheck(int layer, int cnum, int pnum) {
+  if ((layer != top && layer != bottom) || cnum < 0 || cnum >= 4 || pnum < 0 || pnum >= 4) return 0;
   //checks the top layer
   if (layer == top) {
     //locations of the 3 blocks that make each corner on the  top layer
@@ -437,9 +449,11 @@ int cornerCheck(int layer, int cnum, int pnum) {
     }
     return (num / 3);  //if a corner exists, 1 will be returned, else 0 will be returned
   }
+  return 0;
 }
 //checks an edge to see if it has the colors the user is looking for
 int edgeCheck(int layer, int ednum, int pnum) {
+  if ((layer != top && layer != bottom) || ednum < 0 || ednum >= 4 || pnum < 0 || pnum >= 4) return 0;
   //top layer edge piece
   if (layer == top) {
     //locations of the 2 blocks that make each edge on the  top layer
@@ -486,6 +500,7 @@ int edgeCheck(int layer, int ednum, int pnum) {
       return 0;
     }
   }
+  return 0;
 }
 //hides a corner and checks that a solved pair isn't being interupted
 //also returns the corner to its original position
@@ -533,6 +548,7 @@ char edgeColor(int edge) {
       return cube[back][7];
       break;
   }
+  return '\0';
 }
 //all the different orders for 4 Pick 4 (there are 24 combinations)
 //enter an order and a number and it returns the index
@@ -1516,6 +1532,7 @@ void PLL() {
 Cube::Cube() {
 }
 void Cube::define(char array[6][9]) {
+  solver_error = false;
   for (int i = 0; i < 6; i++) {
     for (int j = 0; j < 9; j++) {
       cube[i][j] = array[i][j];
@@ -1526,12 +1543,17 @@ void Cube::define(char array[6][9]) {
   start = 0;
 }
 void Cube::defineBlock(int face, int block, char color) {
+  if (face < 0 || face >= 6 || block < 0 || block >= 9) {
+    solver_error = true;
+    return;
+  }
   cube[face][block] = color;
   copyCube();
   move_num = 0;
   start = 0;
 }
 void Cube::solve() {
+  if (solver_error) return;
   copyCube();    //copies the cube
   resetStep();   //resets the steps
   whiteCross();  //STEP 1: create the white cross
@@ -1546,10 +1568,13 @@ void Cube::turn(int face, int turn) {
   turnSide(face, turn);
   move_num = 0;
 }
+bool Cube::hasError() { return solver_error; }
 int Cube::getMoveNum() {
+  if (move_num < 0 || move_num > 100) return -1;
   return move_num;
 }
 String Cube::getMove(int num) {
+  if (num < 0 || num >= move_num || num >= 100) return "";
   return move[num];
 }
 void Cube::printCommands() {

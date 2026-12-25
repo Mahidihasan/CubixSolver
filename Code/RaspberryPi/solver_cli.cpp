@@ -65,13 +65,23 @@ int main(int argc, char **argv) {
   Cube solver;
   solver.define(inputCube);
   solver.solve();
+  if (solver.hasError()) {
+    std::cerr << "Solver rejected an invalid internal transition or exceeded its move capacity\n";
+    return 3;
+  }
   const int moveCount = solver.getMoveNum();
   if (moveCount < 0 || moveCount > 100) {
     std::cerr << "Solver returned an invalid move count\n";
     return 3;
   }
   String solution[100];
-  for (int i = 0; i < moveCount; ++i) solution[i] = solver.getMove(i);
+  for (int i = 0; i < moveCount; ++i) {
+    solution[i] = solver.getMove(i);
+    if (solution[i].empty()) {
+      std::cerr << "Solver returned an empty move token\n";
+      return 3;
+    }
+  }
   solver.define(inputCube);
   for (int i = 0; i < moveCount; ++i) {
     if (!replay(solver, solution[i])) {

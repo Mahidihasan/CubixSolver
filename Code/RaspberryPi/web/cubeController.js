@@ -6,6 +6,17 @@ export function initializeCubeUI() {
         function invalidateSolution() { solvedPreview = false; el('solution').dataset.moves = ''; el('moveList').replaceChildren(); renderSolutionTokens([]); el('executionPanel').classList.add('hidden'); el('validationState').classList.remove('error'); el('validationState').textContent = 'Cube changed. Solve again.' }
         function colorHex(c) { return palette[c] || '#45454a' }
         function colorCount(color) { return faces.reduce((count, face) => count + cube[face].filter(sticker => sticker === color).length, 0) }
+        function normalizeFacelets(value) { return String(value ?? '').trim().toUpperCase().replace(/\s+/g, '') }
+        function manualDiagnostics() {
+            const value = normalizeFacelets(facelets());
+            const counts = Object.fromEntries(Object.keys(palette).map(color => [color, [...value].filter(sticker => sticker === color).length]));
+            const centers = faces.map((face, index) => ({ face, expected: faceColors[face], actual: value[index * 9 + 4] || '—' })).filter(item => item.actual !== item.expected);
+            const invalid = [...value].filter(sticker => !Object.hasOwn(palette, sticker));
+            const valid = value.length === 54 && invalid.length === 0 && Object.values(counts).every(count => count === 9) && centers.length === 0;
+            const countText = Object.entries(counts).map(([color, count]) => `${color} ${count}/9`).join(' · ');
+            const centerText = centers.length ? `Centers: ${centers.map(item => `${item.face} needs ${item.expected} (got ${item.actual})`).join('; ')}` : 'Centers: U=R · D=O · F=W · B=Y · R=G · L=B';
+            return { valid, text: `Facelets ${value.length}/54 · ${countText} · ${centerText}${invalid.length ? ` · Invalid characters: ${[...new Set(invalid)].join(' ')}` : ''}` };
+        }
         function cubeTransform() { el('cube3d').style.transform = `rotateX(${rotX}deg) rotateY(${rotY}deg)` }
         function orientToFace(face) { const orientation = { U: [-90, 0], D: [90, 0], F: [0, 0], B: [0, 180], R: [0, -90], L: [0, 90] }; [rotX, rotY] = orientation[face]; }
         function drawFace(face) {
@@ -57,9 +68,9 @@ export function initializeCubeUI() {
                 : '<svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="3" width="8" height="8" rx="1.5"/><rect x="13" y="3" width="8" height="8" rx="1.5"/><rect x="3" y="13" width="8" height="8" rx="1.5"/><rect x="13" y="13" width="8" height="8" rx="1.5"/></svg>';
             render();
         }
-        function render() { el('faceTitle').textContent = viewMode === 'mosaic' && entryMode === 'manual' ? 'Mosaic design' : faceNames[active] + ' · ' + active; el('scanFaceTitle').textContent = faceNames[active] + ' · ' + active; el('cube3d').replaceChildren(...faces.map(drawFace)); cubeTransform(); el('faceTabs').replaceChildren(); el('scanFaceTabs').replaceChildren(); faces.forEach(f => { const button = make('button', 'face-tab' + (confirmed.has(f) ? ' done' : '') + (active === f ? ' active' : '')); button.type = 'button'; button.setAttribute('aria-pressed', String(active === f)); button.setAttribute('aria-label', `${faceNames[f]} face${confirmed.has(f) ? ', confirmed' : ''}`); button.innerHTML = `<span class="face-mini">${cube[f].map(c => `<i class="face-mini-cell" style="background:${colorHex(c)}"></i>`).join('')}</span><span class="face-letter">${f}</span><span class="tick">${confirmed.has(f) ? '✓' : ''}</span>`; button.title = `${faceNames[f]}${confirmed.has(f) ? ', confirmed' : ''}`; button.onclick = () => { active = f; if (entryMode === 'manual') orientToFace(f); render() }; el('faceTabs').append(button); const scan = button.cloneNode(true); scan.onclick = () => { active = f; capturedBlob = null; el('capturePreview').classList.add('hidden'); el('analyzeCapture').disabled = true; el('retake').classList.add('hidden'); render() }; el('scanFaceTabs').append(scan) }); el('palette').replaceChildren(); Object.entries(palette).forEach(([color, hex]) => { const b = make('button', 'swatch' + (selected === color ? ' active' : '')); b.type = 'button'; b.style.setProperty('--swatch', hex); b.setAttribute('aria-label', color); b.setAttribute('aria-pressed', String(selected === color)); b.title = color; b.onclick = () => { selected = color; el('colorLimitMessage').textContent = ''; render() }; el('palette').append(b) }); el('confirmed').replaceChildren(...faces.map(f => { const wrap = make('div', 'preview-face'); wrap.append(make('span', '', f + (confirmed.has(f) ? ' ✓' : ''))); const g = make('div', 'preview-grid'); cube[f].forEach(c => { const tile = make('span', 'preview-cell'); tile.style.background = colorHex(c); g.append(tile) }); wrap.append(g); wrap.onclick = () => { active = f; render() }; return wrap })); renderColorCounts(); renderScanReview(); el('validate').disabled = !(entryMode === 'manual' ? allManualFacesComplete() : requireConfirmed()) || !colorCountsValid(); el('executionPanel').classList.add('hidden') }
+        function render() { el('faceTitle').textContent = viewMode === 'mosaic' && entryMode === 'manual' ? 'Mosaic design' : faceNames[active] + ' · ' + active; el('scanFaceTitle').textContent = faceNames[active] + ' · ' + active; el('cube3d').replaceChildren(...faces.map(drawFace)); cubeTransform(); el('faceTabs').replaceChildren(); el('scanFaceTabs').replaceChildren(); faces.forEach(f => { const button = make('button', 'face-tab' + (confirmed.has(f) ? ' done' : '') + (active === f ? ' active' : '')); button.type = 'button'; button.setAttribute('aria-pressed', String(active === f)); button.setAttribute('aria-label', `${faceNames[f]} face${confirmed.has(f) ? ', confirmed' : ''}`); button.innerHTML = `<span class="face-mini">${cube[f].map(c => `<i class="face-mini-cell" style="background:${colorHex(c)}"></i>`).join('')}</span><span class="face-letter">${f}</span><span class="tick">${confirmed.has(f) ? '✓' : ''}</span>`; button.title = `${faceNames[f]}${confirmed.has(f) ? ', confirmed' : ''}`; button.onclick = () => { active = f; if (entryMode === 'manual') orientToFace(f); render() }; el('faceTabs').append(button); const scan = button.cloneNode(true); scan.onclick = () => { active = f; capturedBlob = null; el('capturePreview').classList.add('hidden'); el('analyzeCapture').disabled = true; el('retake').classList.add('hidden'); render() }; el('scanFaceTabs').append(scan) }); el('palette').replaceChildren(); Object.entries(palette).forEach(([color, hex]) => { const b = make('button', 'swatch' + (selected === color ? ' active' : '')); b.type = 'button'; b.style.setProperty('--swatch', hex); b.setAttribute('aria-label', color); b.setAttribute('aria-pressed', String(selected === color)); b.title = color; b.onclick = () => { selected = color; el('colorLimitMessage').textContent = ''; render() }; el('palette').append(b) }); el('confirmed').replaceChildren(...faces.map(f => { const wrap = make('div', 'preview-face'); wrap.append(make('span', '', f + (confirmed.has(f) ? ' ✓' : ''))); const g = make('div', 'preview-grid'); cube[f].forEach(c => { const tile = make('span', 'preview-cell'); tile.style.background = colorHex(c); g.append(tile) }); wrap.append(g); wrap.onclick = () => { active = f; render() }; return wrap })); renderColorCounts(); renderScanReview(); const diagnostic = manualDiagnostics(); el('manualDiagnostics').textContent = diagnostic.text; el('manualDiagnostics').classList.toggle('valid', diagnostic.valid); el('validate').disabled = !(entryMode === 'manual' ? allManualFacesComplete() && (viewMode === 'mosaic' || diagnostic.valid) : requireConfirmed()) || (viewMode === 'mosaic' ? !colorCountsValid() : !diagnostic.valid); el('executionPanel').classList.add('hidden') }
         el('clearFace').onclick = () => { cube[active] = Array(9).fill(null); cube[active][4] = faceColors[active]; confirmed.delete(active); invalidateSolution(); render(); notify(faceNames[active] + ' face reset', 'info') };
-        function facelets() { return faces.map(f => cube[f].map(c => c || '?').join('')).join('') }
+        function facelets() { return normalizeFacelets(faces.map(f => cube[f].map(c => c || '?').join('')).join('')) }
         function colorCountsValid() { return Object.keys(palette).every(color => colorCount(color) === 9) }
         function renderColorCounts() { el('colorCounts').replaceChildren(...Object.entries(palette).map(([color, hex]) => { const count = colorCount(color), item = make('span', 'color-count ' + (count === 9 ? 'valid' : count > 9 ? 'invalid' : '')); const swatch = make('i'); swatch.style.background = hex; item.append(swatch, document.createTextNode(`${color}: ${count}/9`)); return item })) }
         let scanReady = false;
@@ -93,11 +104,11 @@ export function initializeCubeUI() {
             el('remainingMoves').textContent = `Remaining: ${Math.max(0, total - completed)}`;
         }
         function allManualFacesComplete() { return faces.every(f => cube[f].every(Boolean)) }
-        function canSubmitCube() { return (entryMode === 'manual' ? allManualFacesComplete() : requireConfirmed()) && colorCountsValid() }
+        function canSubmitCube() { const diagnostic = manualDiagnostics(); return (entryMode === 'manual' ? allManualFacesComplete() : requireConfirmed()) && (viewMode === 'mosaic' ? colorCountsValid() : diagnostic.valid) }
         function requireConfirmed() { return faces.every(f => confirmed.has(f)) && allManualFacesComplete() }
         el('validate').onclick = async () => {
             const state = el('validationState'); state.textContent = '';
-            if (!canSubmitCube()) { state.textContent = 'Complete all six faces and ensure every color appears exactly nine times.'; notify(state.textContent, 'error'); return; }
+            if (!canSubmitCube()) { state.textContent = manualDiagnostics().text; notify('Check the facelet length, color counts, and centers.', 'error'); return; }
             const manualSolve = entryMode === 'manual';
             if (manualSolve) faces.forEach(face => confirmed.add(face));
             el('uploadOverlay').classList.remove('hidden'); el('uploadOverlay').setAttribute('aria-busy', 'true');
@@ -128,6 +139,32 @@ export function initializeCubeUI() {
             }
         };
         function mode(camera) { if (camera && viewMode === 'mosaic') return; entryMode = camera ? 'camera' : 'manual'; el('viewModeToggle').classList.remove('hidden'); el('manualPane').classList.toggle('hidden', camera); el('cameraPane').classList.toggle('hidden', !camera); el('manualMode').classList.toggle('active', !camera); el('cameraMode').classList.toggle('active', camera); el('manualMode').setAttribute('aria-selected', String(!camera)); el('cameraMode').setAttribute('aria-selected', String(camera)); if (camera) { active = cameraOrder.find(f => !capturedFaces[f]?.blob) || 'F'; render(); startCamera(false) } else { if (cameraStream) cameraStream.getTracks().forEach(track => track.stop()); cameraStream = null; el('video').srcObject = null; render() } }
+        window.addEventListener('cubix:apply-facelets', event => {
+            const respond = event.detail?.respond || (() => {});
+            const value = normalizeFacelets(event.detail?.value);
+            const counts = Object.fromEntries(Object.keys(palette).map(color => [color, [...value].filter(sticker => sticker === color).length]));
+            const centerErrors = faces.map((face, index) => value[index * 9 + 4] === faceColors[face] ? null : `${face} needs ${faceColors[face]}`).filter(Boolean);
+            const invalid = [...value].filter(sticker => !Object.hasOwn(palette, sticker));
+            const errors = [];
+            if (value.length !== 54) errors.push(`Expected 54 facelets; received ${value.length}.`);
+            if (invalid.length) errors.push(`Invalid characters: ${[...new Set(invalid)].join(' ')}.`);
+            const wrongCounts = Object.entries(counts).filter(([, count]) => count !== 9).map(([color, count]) => `${color} ${count}/9`);
+            if (wrongCounts.length) errors.push(`Color counts: ${wrongCounts.join(' · ')}.`);
+            if (centerErrors.length) errors.push(`Center mismatch: ${centerErrors.join(', ')}.`);
+            if (errors.length) {
+                const message = errors.join(' ');
+                el('validationState').textContent = message;
+                respond({ ok: false, message });
+                return;
+            }
+            if (entryMode === 'camera') mode(false);
+            if (viewMode !== 'cube') setViewMode('cube');
+            faces.forEach((face, index) => { cube[face] = [...value.slice(index * 9, index * 9 + 9)]; confirmed.delete(face); });
+            active = 'U'; orientToFace(active); invalidateSolution(); render();
+            const message = '54 facelets applied. Review the stickers, then validate with the Pi.';
+            el('validationState').textContent = message;
+            respond({ ok: true, message });
+        });
         el('manualMode').onclick = () => mode(false); el('cameraMode').onclick = () => mode(true);
         el('viewModeToggle').onclick = () => {
             if (entryMode === 'camera') mode(false);

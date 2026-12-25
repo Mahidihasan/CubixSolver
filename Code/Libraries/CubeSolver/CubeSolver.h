@@ -26,6 +26,7 @@ class Cube { //single Servo class
     void solve(); //solves the cube
     void display(); //prints the cube on the serial monitor
     void turn(int face, int turn); //turns the cube 
+    bool hasError(); //reports rejected internal transitions or invalid indices
     int getMoveNum(); //returns the number of moves to solve the cube
     String getMove(int num); //returns a specific move number
     void printCommands(); //converts moves to commands and prints them

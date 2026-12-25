@@ -1,15 +1,23 @@
 """Software checks for original-move mapping and simulated serial exchange."""
 import sys
+import json
+import subprocess
+from contextlib import redirect_stderr
+from io import StringIO
+import tempfile
+import threading
 import time
 import types
 import unittest
 from collections import deque
 from pathlib import Path
+from http.server import ThreadingHTTPServer
+from urllib.request import urlopen
 from unittest.mock import patch
 
 from mega_serial import MegaClient, MegaError, execute_solution, move_to_motor_command
 from cube_solver_app import parse_calibration
-from web_app import App, FACE_COLORS, FACE_ORDER, Handler, scan_image
+from web_app import App, FACE_COLORS, FACE_ORDER, Handler, RetakeRequired, scan_image
 from io import BytesIO
 
 CALIBRATION = {face: 123 for face in "UDFBRL"}
@@ -22,6 +30,8 @@ class FakeSerial:
         self.writes = []
         self.responses = deque()
         self.flush_count = 0
+        self.reset_count = 0
+        self.timeout = kwargs.get("timeout", 2.0)
         FakeSerial.next_instance = self
 
     def write(self, data):
@@ -41,6 +51,10 @@ class FakeSerial:
 
     def flush(self):
         self.flush_count += 1
+
+    def reset_input_buffer(self):
+        self.reset_count += 1
+        self.responses.clear()
 
     def close(self):
         pass
@@ -95,6 +109,53 @@ class WorkflowTests(unittest.TestCase):
         self.assertTrue(Handler.authorized_control(dummy, "/api/start"))
         self.assertTrue(Handler.authorized_control(dummy, "/api/validate"))
 
+    def test_validate_called_process_error_keeps_422_and_reports_replay_fields(self):
+        class FailingApp:
+            def solve(self, cube):
+                raise subprocess.CalledProcessError(3, "solver", stderr="replay mismatch")
+        class Request:
+            path = "/api/validate"
+            api_key = "secret-key"
+            app = FailingApp()
+            body = lambda self: {"cube": "R" * 54}
+            authorized_control = lambda self, path: True
+            log_api_error = Handler.log_api_error
+            def send_json(self, status, payload):
+                self.response = (status, payload)
+        request = Request()
+        diagnostics = StringIO()
+        with redirect_stderr(diagnostics):
+            Handler.do_POST(request)
+        self.assertEqual(request.response, (422, {
+            "error": "replay mismatch", "returncode": 3, "replay_failed": True
+        }))
+        logged = json.loads(diagnostics.getvalue().removeprefix("api_error "))
+        self.assertEqual(logged["endpoint"], "/api/validate")
+        self.assertEqual(logged["returncode"], 3)
+        self.assertEqual(logged["cube_length"], 54)
+        self.assertEqual(logged["stderr"], "replay mismatch")
+
+    def test_retake_required_logs_diagnostic_without_cube_contents(self):
+        class Request:
+            path = "/api/cube/scan"
+            api_key = "secret-key"
+            scan_body = lambda self: ("U", b"image")
+            authorized_control = lambda self, path: True
+            log_api_error = Handler.log_api_error
+            def send_json(self, status, payload):
+                self.response = (status, payload)
+        request = Request()
+        diagnostics = StringIO()
+        with patch("web_app.scan_image", side_effect=RetakeRequired("U", "unclear sticker")), \
+             redirect_stderr(diagnostics):
+            Handler.do_POST(request)
+        self.assertEqual(request.response[0], 422)
+        logged = json.loads(diagnostics.getvalue().removeprefix("api_error "))
+        self.assertEqual(logged["endpoint"], "/api/cube/scan")
+        self.assertIsNone(logged["returncode"])
+        self.assertIsNone(logged["cube_length"])
+        self.assertEqual(logged["stderr"], "unclear sticker")
+
     def test_all_original_tokens_map_to_one_motor(self):
         calibration = {face: 100 + 10 * index for index, face in enumerate("UDFBRL")}
         for face, quarter_steps in calibration.items():
@@ -141,6 +202,114 @@ class WorkflowTests(unittest.TestCase):
             self.assertTrue(client.stop())
             self.assertEqual(FakeSerial.next_instance.writes, [b"STATUS\n", b"STOP\n"])
 
+    def test_status_ignores_boot_noise_and_recovers_on_retry(self):
+        class ResetSerial(FakeSerial):
+            def write(self, data):
+                self.writes.append(data)
+                if len(self.writes) == 1:
+                    self.responses.extend([b"READY,INHIBITED\r\n", b"\n", b"booting...\n"])
+                else:
+                    self.responses.append(b"STATUS,INHIBITED\n")
+                return len(data)
+        with patch.dict(sys.modules, {"serial": types.SimpleNamespace(Serial=ResetSerial)}):
+            client = MegaClient("simulated")
+            client._failed = True
+            self.assertEqual(client.status(timeout=0.8), "INHIBITED")
+            self.assertFalse(client._failed)
+            self.assertGreaterEqual(FakeSerial.next_instance.reset_count, 1)
+            self.assertGreaterEqual(len(FakeSerial.next_instance.writes), 2)
+
+    def test_status_accepts_delayed_response_before_deadline(self):
+        class DelayedStatusSerial(FakeSerial):
+            def write(self, data):
+                self.writes.append(data)
+                if len(self.writes) == 1:
+                    self.responses.extend([b"bootloader\n", b"\n"])
+                else:
+                    self.responses.append(b"STATUS,READY\n")
+                return len(data)
+        with patch.dict(sys.modules, {"serial": types.SimpleNamespace(Serial=DelayedStatusSerial)}):
+            self.assertEqual(MegaClient("simulated").status(timeout=0.8), "READY")
+
+    def test_status_timeout_retries_then_latches_client(self):
+        class SilentSerial(FakeSerial):
+            def write(self, data):
+                self.writes.append(data)
+                return len(data)
+        with patch.dict(sys.modules, {"serial": types.SimpleNamespace(Serial=SilentSerial)}):
+            client = MegaClient("simulated")
+            with self.assertRaisesRegex(TimeoutError, "Mega status response timed out"):
+                client.status(timeout=0.06)
+            self.assertTrue(client._failed)
+            self.assertGreaterEqual(len(FakeSerial.next_instance.writes), 2)
+
+    def test_web_status_timeout_keeps_serial_client_open(self):
+        class TimeoutClient:
+            closed = False
+            def status(self, timeout):
+                raise TimeoutError("Mega status response timed out")
+            def close(self):
+                self.closed = True
+        app = App("solver_cli", "simulated", CALIBRATION)
+        app.client = TimeoutClient()
+        result = app.status()
+        self.assertEqual(result["mega"], "DISCONNECTED")
+        self.assertEqual(result["serial_error"], "Mega status response timed out")
+        self.assertIsNotNone(app.client)
+        self.assertFalse(app.client.closed)
+
+    def test_cold_open_status_waits_for_settle_and_uses_configured_timeout(self):
+        class StatusClient:
+            def __init__(self):
+                self.timeout = None
+            def status(self, timeout):
+                self.timeout = timeout
+                return "INHIBITED"
+        client = StatusClient()
+        app = App("solver_cli", "simulated", CALIBRATION, status_timeout=7.0, boot_settle=2.5)
+        with patch("web_app.MegaClient", return_value=client), \
+             patch("web_app.time.monotonic", side_effect=[10.0, 10.5]), \
+             patch("web_app.time.sleep") as sleep:
+            result = app.status()
+        self.assertEqual(result["mega"], "INHIBITED")
+        self.assertEqual(client.timeout, 7.0)
+        sleep.assert_called_once_with(2.0)
+        self.assertEqual(app.client_opened_at, 10.0)
+
+    def test_handler_serves_built_dist_and_falls_back_when_absent(self):
+        with tempfile.TemporaryDirectory() as temporary:
+            root = Path(temporary)
+            web = root / "web"
+            dist = web / "dist"
+            dist.mkdir(parents=True)
+            (web / "index.html").write_text("source index")
+            (dist / "index.html").write_text("built index")
+            (dist / "assets").mkdir()
+            (dist / "assets" / "app.js").write_text("built asset")
+            with patch("web_app.ROOT", root):
+                self.assertEqual(Path(Handler.web_directory()), dist)
+                (dist / "index.html").unlink()
+                self.assertEqual(Path(Handler.web_directory()), web)
+
+    def test_handler_serves_built_index_over_http(self):
+        with tempfile.TemporaryDirectory() as temporary:
+            root = Path(temporary)
+            dist = root / "web" / "dist"
+            dist.mkdir(parents=True)
+            (root / "web" / "index.html").write_text("source index")
+            (dist / "index.html").write_text("built index")
+            with patch("web_app.ROOT", root):
+                server = ThreadingHTTPServer(("127.0.0.1", 0), Handler)
+                worker = threading.Thread(target=server.serve_forever, daemon=True)
+                worker.start()
+                try:
+                    with urlopen(f"http://127.0.0.1:{server.server_port}/", timeout=2) as response:
+                        self.assertEqual(response.read(), b"built index")
+                finally:
+                    server.shutdown()
+                    worker.join(timeout=2)
+                    server.server_close()
+
     def test_error_response_rejected(self):
         class ErrorSerial(FakeSerial):
             def write(self, data):
@@ -156,7 +325,7 @@ class WorkflowTests(unittest.TestCase):
     def test_full_solution_sequence_with_simulated_serial(self):
         with patch.dict(sys.modules, {"serial": types.SimpleNamespace(Serial=FakeSerial)}):
             client = MegaClient("simulated")
-            execute_solution(["U", "2F", "'L'"], client, CALIBRATION)
+            execute_solution(["U", "2F", "'L'"], client, {face: 100 for face in "UDFBRL"})
             self.assertEqual(FakeSerial.next_instance.writes, [
                 b"MOVE,1,U,100\n", b"MOVE,2,F,200\n", b"MOVE,3,L,-100\n"
             ])

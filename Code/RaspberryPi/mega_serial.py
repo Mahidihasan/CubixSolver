@@ -41,24 +41,36 @@ class MegaClient:
                 return "BUSY"
         try:
             with self._write_lock:
-                self._serial.write(b"STATUS\n")
-                self._serial.flush()
                 deadline = time.monotonic() + timeout
-                while True:
-                    remaining = deadline - time.monotonic()
-                    if remaining <= 0:
-                        raise TimeoutError("Mega status response timed out")
-                    self._serial.timeout = min(self._read_timeout, remaining)
-                    raw = self._serial.readline()
-                    if not raw:
-                        continue
-                    message = raw.decode("ascii", errors="replace").strip()
-                    if message.startswith("STATUS,"):
-                        state = message.split(",", 1)[1]
-                        if state in ("READY", "INHIBITED", "BUSY"):
+                retry_interval = min(0.25, max(0.05, timeout / 3))
+                next_retry = time.monotonic() + retry_interval
+                # Discard bytes that were already waiting before this query once.
+                self._serial.reset_input_buffer()
+                previous_timeout = self._serial.timeout
+                try:
+                    self._serial.timeout = min(self._read_timeout, retry_interval, timeout)
+                    self._serial.write(b"STATUS\n")
+                    self._serial.flush()
+                    while True:
+                        now = time.monotonic()
+                        if now >= deadline:
+                            raise TimeoutError("Mega status response timed out")
+                        raw = self._serial.readline()
+                        message = raw.decode("ascii", errors="replace").strip() if raw else ""
+                        if message in ("STATUS,READY", "STATUS,INHIBITED", "STATUS,BUSY"):
+                            state = message.split(",", 1)[1]
+                            self._failed = False
                             return state
-                    if message.startswith("ERR,"):
-                        raise MegaError(message)
+                        if message.startswith("ERR,"):
+                            raise MegaError(message)
+                        now = time.monotonic()
+                        if now >= next_retry and now < deadline:
+                            # Keep input intact: a response may have arrived between reads.
+                            self._serial.write(b"STATUS\n")
+                            self._serial.flush()
+                            next_retry = now + retry_interval
+                finally:
+                    self._serial.timeout = previous_timeout
         except Exception:
             self._failed = True
             raise
